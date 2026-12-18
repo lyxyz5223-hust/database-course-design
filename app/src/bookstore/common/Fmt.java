@@ -96,6 +96,7 @@ public final class Fmt {
         LABELS.put("MEDIUM", "中");
         LABELS.put("LOW", "低");
         LABELS.put("OUT_OF_STOCK", "缺货");
+        LABELS.put("LOW_STOCK", "低库存");
         LABELS.put("ALIPAY", "支付宝");
         LABELS.put("WECHAT", "微信");
         LABELS.put("BANK", "银行转账");

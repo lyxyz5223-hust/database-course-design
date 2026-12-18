@@ -1,5 +1,6 @@
 # 编译产物（build.ps1 每次全量重建）
 app/build/
+exp16/build/
 
 # 开发期临时文件（冒烟脚本、日志、截图）
 tmp/

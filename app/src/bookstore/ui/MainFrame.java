@@ -35,7 +35,8 @@ public final class MainFrame extends JFrame {
     private String current;
 
     public MainFrame() {
-        super("网上书店管理系统 — 内部业务端");
+        super("网上书店管理系统 — 内部业务端"
+                + (Session.realName == null || Session.realName.isEmpty() ? "" : "（" + Session.realName + "）"));
         setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         setSize(1280, 800);
         setMinimumSize(new Dimension(1120, 700));

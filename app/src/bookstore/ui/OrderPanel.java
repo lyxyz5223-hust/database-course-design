@@ -23,16 +23,18 @@ public final class OrderPanel extends ModulePanel {
 
     private static final long serialVersionUID = 1L;
 
-    private static final String[] STATUS = {
-            "全部", "PENDING_PAYMENT", "PAID", "RESERVED", "AWAITING_STOCK",
-            "SHIPPED", "DELIVERED", "COMPLETED", "CANCELLED"};
+    /** 筛选下拉：显示中文，实际按 sales_order.status 枚举（ck_order_status）查询。 */
+    private static final String[] STATUS_LABELS = {
+            "全部", "待处理", "处理中", "部分发货", "已发货", "已完成", "已取消"};
+    private static final String[] STATUS_CODES = {
+            null, "PENDING", "PROCESSING", "PARTIALLY_SHIPPED", "SHIPPED", "COMPLETED", "CANCELLED"};
 
     private final GridTableModel model = new GridTableModel(
             new String[]{"订单号", "客户", "下单日期", "状态", "支付", "总额", "已结算", "未结算", "件数", "已发"},
             new String[]{"order_no", "customer_name", "order_date", "status", "payment_status", "total_amount",
                     "settled_amount", "unsettled_amount", "total_qty", "shipped_qty"});
     private final JTable table = Ui.table(model);
-    private final JComboBox<String> filter = new JComboBox<>(STATUS);
+    private final JComboBox<String> filter = new JComboBox<>(STATUS_LABELS);
 
     public OrderPanel() {
         model.format("status", GridTableModel.LABEL);
@@ -111,7 +113,7 @@ public final class OrderPanel extends ModulePanel {
         head.add(header("订单发货", "代客下单 · 收款结算 · 分批发货 · 确认送达", tools), BorderLayout.NORTH);
         add(head, BorderLayout.NORTH);
         add(Ui.scroll(table), BorderLayout.CENTER);
-        widths(table, 130, 120, 100, 90, 80, 80, 80, 80, 50, 50);
+        widths(table, 200, 90, 145, 80, 80, 80, 80, 80, 50, 50);
         refresh();
     }
 
@@ -143,8 +145,9 @@ public final class OrderPanel extends ModulePanel {
     @Override
     public void refresh() {
         attempt(() -> {
-            String s = (String) filter.getSelectedItem();
-            List<Row> rows = OrderService.list("全部".equals(s) ? null : s);
+            int idx = filter.getSelectedIndex();
+            String s = idx < 0 ? null : STATUS_CODES[idx];
+            List<Row> rows = OrderService.list(s);
             model.setRows(rows);
         });
     }

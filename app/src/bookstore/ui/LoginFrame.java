@@ -40,6 +40,14 @@ public final class LoginFrame extends JFrame {
         setContentPane(build());
         getRootPane().setDefaultButton(loginButton);
         Ui.center(this);
+        javax.swing.event.DocumentListener clearError = new javax.swing.event.DocumentListener() {
+            @Override public void insertUpdate(javax.swing.event.DocumentEvent e) { error.setText(" "); }
+            @Override public void removeUpdate(javax.swing.event.DocumentEvent e) { error.setText(" "); }
+            @Override public void changedUpdate(javax.swing.event.DocumentEvent e) { error.setText(" "); }
+        };
+        username.getDocument().addDocumentListener(clearError);
+        password.getDocument().addDocumentListener(clearError);
+        SwingUtilities.invokeLater(username::requestFocusInWindow);
     }
 
     private JButton loginButton;

@@ -26,4 +26,5 @@ $files = Get-ChildItem (Join-Path $root 'app\src') -Recurse -Filter *.java | For
 if ($LASTEXITCODE -ne 0) { throw 'compile failed' }
 
 Copy-Item $lib $classes -Force
+Copy-Item (Join-Path $PSScriptRoot 'web') (Join-Path $classes 'web') -Recurse -Force
 Write-Output "BUILD_OK classes=$classes"

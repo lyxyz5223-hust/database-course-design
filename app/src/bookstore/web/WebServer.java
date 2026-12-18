@@ -77,6 +77,9 @@ public final class WebServer {
                 case "/store/index.html":
                     home(x);
                     return;
+                case "/store/assets/store.css":
+                    sendCss(x);
+                    return;
                 case "/store/detail":
                     detail(x);
                     return;
@@ -141,28 +144,29 @@ public final class WebServer {
             grid.append("<div class=\"empty\">没有找到相关图书，换个关键词试试。</div>");
         }
         for (Row b : books) {
-            grid.append("<a class=\"card\" href=\"/store/detail?id=").append(b.lng("book_id")).append("\">")
-                    .append("<div class=\"cover\"><span class=\"ct\">")
-                    .append(esc(shortTitle(b.str("title"))))
-                    .append("</span><i class=\"cover-foot\">云上书阁 · BOOK</i></div>")
-                    .append("<div class=\"card-body\"><div class=\"cat\">").append(esc(b.str("cats", "")))
-                    .append("</div><div class=\"title\">").append(esc(b.str("title"))).append("</div>")
-                    .append("<div class=\"sub\">").append(esc(b.str("author", ""))).append(" · ")
-                    .append(esc(b.str("publisher_name", ""))).append("</div>")
-                    .append("<div class=\"price-row\"><span class=\"price\">¥").append(money(b.money("list_price")))
-                    .append("</span><span class=\"stock\">").append(stockLabel(b.integer("stock"))).append("</span></div>")
-                    .append("</div></a>");
+            grid.append(bookCard(b));
         }
 
-        String body = "<section class=\"hero\"><div class=\"hero-txt\"><div class=\"eyebrow\">YUNSHANG BOOKSTORE · 云上书阁</div>"
+        String feature = books.isEmpty() ? ""
+                : "<aside class=\"feature\"><div class=\"feature-cover\">"
+                + esc(shortTitle(books.get(0).str("title"))) + "</div>"
+                + "<div class=\"feature-body\"><span class=\"kicker\">本期精选 / FEATURED</span>"
+                + "<h3>" + esc(books.get(0).str("title")) + "</h3>"
+                + "<p>" + esc(books.get(0).str("author", "")) + " · ¥"
+                + money(books.get(0).money("list_price")) + "</p>"
+                + "<a class=\"text-link\" href=\"/store/detail?id=" + books.get(0).lng("book_id")
+                + "\">阅读详情 →</a></div></aside>";
+
+        String body = "<section class=\"hero\"><div><span class=\"kicker\">YUNSHANG BOOKSTORE · 云上书阁</span>"
                 + "<h1>开一卷书，借一寸光</h1><p>文学、社科、计算机、经管、少儿与学术图书，正品保障，支持在线支付与快速配送。</p>"
                 + "<form class=\"search\" action=\"/store/\" method=\"get\"><input name=\"q\" value=\"" + esc(q)
                 + "\" placeholder=\"搜索书名 / ISBN / 作者\"><button>搜索</button></form>"
                 + "<div class=\"stats\"><span>正版精选<b>SELECTED</b></span><span>安心支付<b>SECURE</b></span>"
-                + "<span>快捷配送<b>DELIVERY</b></span></div></div></section>"
-                + "<div class=\"section-head\"><h2>书架精选</h2><p>每一本都值得慢慢读</p></div>"
+                + "<span>快捷配送<b>DELIVERY</b></span></div></div>" + feature + "</section>"
+                + "<section class=\"section\">"
+                + sectionHead("THE SHELF / 01", "书架精选", "每一本都值得慢慢读")
                 + "<div class=\"chips\">" + chips + "</div>"
-                + "<div class=\"grid\">" + grid + "</div>";
+                + "<div class=\"grid\">" + grid + "</div></section>";
         send(x, 200, page("云上书阁 · 网上书店", s, body));
     }
 
@@ -219,10 +223,11 @@ public final class WebServer {
 
     private static void login(HttpExchange x) throws Exception {
         String body = "<div class=\"auth\"><div class=\"auth-card\">"
-                + "<h2>欢迎回来</h2><p class=\"auth-sub\">登录云上书阁，继续你的阅读旅程</p>"
+                + "<span class=\"kicker\">MEMBER ACCESS</span><h2>欢迎回来</h2>"
+                + "<p class=\"auth-sub\">登录云上书阁，继续你的阅读旅程</p>"
                 + "<form method=\"post\" action=\"/store/login\">"
-                + "<label>登录账号<input name=\"login_id\" required placeholder=\"请输入账号\"></label>"
-                + "<label>密码<input name=\"password\" type=\"password\" required placeholder=\"请输入密码\"></label>"
+                + field("登录账号", "<input name=\"login_id\" required placeholder=\"请输入账号\">")
+                + field("密码", "<input name=\"password\" type=\"password\" required placeholder=\"请输入密码\">")
                 + "<div class=\"hint\">演示账号：zhangsan / demo123（注册新用户后默认密码 demo123）</div>"
                 + "<button class=\"wide\">登 录</button></form>"
                 + "<div class=\"alt\">还没有账号？<a href=\"/store/register\">立即注册</a></div></div></div>";
@@ -248,21 +253,22 @@ public final class WebServer {
 
     private static void register(HttpExchange x) throws Exception {
         String body = "<div class=\"auth\"><div class=\"auth-card\">"
-                + "<h2>创建账号</h2><p class=\"auth-sub\">注册后即可在线购书、在线支付并查看自己的订单</p>"
+                + "<span class=\"kicker\">NEW MEMBER</span><h2>创建账号</h2>"
+                + "<p class=\"auth-sub\">注册后即可在线购书、在线支付并查看自己的订单</p>"
                 + "<form method=\"post\" action=\"/store/register\">"
-                + "<div class=\"two\"><label>登录账号 *<input name=\"login_id\" required></label>"
-                + "<label>密码 *<input name=\"password\" type=\"password\" required minlength=\"6\"></label></div>"
-                + "<div class=\"two\"><label>姓名 *<input name=\"name\" required></label>"
-                + "<label>手机号<input name=\"phone\"></label></div>"
-                + "<div class=\"two\"><label>邮箱<input name=\"email\"></label>"
-                + "<label>邮编<input name=\"postal_code\"></label></div>"
+                + "<div class=\"two\">" + field("登录账号 *", "<input name=\"login_id\" required>")
+                + field("密码 *", "<input name=\"password\" type=\"password\" required minlength=\"6\">") + "</div>"
+                + "<div class=\"two\">" + field("姓名 *", "<input name=\"name\" required>")
+                + field("手机号", "<input name=\"phone\">") + "</div>"
+                + "<div class=\"two\">" + field("邮箱", "<input name=\"email\">")
+                + field("邮编", "<input name=\"postal_code\">") + "</div>"
                 + "<div class=\"sec\">收货信息</div>"
-                + "<div class=\"two\"><label>收货人 *<input name=\"recipient\" required></label>"
-                + "<label>收货电话 *<input name=\"addr_phone\" required></label></div>"
-                + "<div class=\"three\"><label>省 *<input name=\"province\" required></label>"
-                + "<label>市 *<input name=\"city\" required></label>"
-                + "<label>区/县<input name=\"district\" required></label></div>"
-                + "<label>详细地址 *<input name=\"detail\" required></label>"
+                + "<div class=\"two\">" + field("收货人 *", "<input name=\"recipient\" required>")
+                + field("收货电话 *", "<input name=\"addr_phone\" required>") + "</div>"
+                + "<div class=\"three\">" + field("省 *", "<input name=\"province\" required>")
+                + field("市 *", "<input name=\"city\" required>")
+                + field("区/县", "<input name=\"district\" required>") + "</div>"
+                + field("详细地址 *", "<input name=\"detail\" required>")
                 + "<button class=\"wide\">注 册</button></form>"
                 + "<div class=\"alt\">已有账号？<a href=\"/store/login\">直接登录</a></div></div></div>";
         send(x, 200, page("顾客注册 · 云上书阁", session(x), body));
@@ -339,21 +345,23 @@ public final class WebServer {
                     .append(esc(a.str("province") + a.str("city") + a.str("district") + a.str("detail_address")))
                     .append(" — ").append(esc(a.str("recipient"))).append("</option>");
         }
-        return "<div class=\"section-head\"><h2>我的购物车</h2><p>结账时将按客户等级自动计算折扣</p></div>"
+        return "<section class=\"section\">" + sectionHead("CHECKOUT / 02", "我的购物车", "结账时将按客户等级自动计算折扣")
                 + "<table class=\"tbl\"><tr><th>图书</th><th>单价</th><th>数量</th><th>小计</th><th></th></tr>"
                 + rows + "<tr class=\"sum\"><td colspan=\"3\">订单小计</td><td class=\"total\">¥"
                 + money(total) + "</td><td></td></tr></table>"
                 + "<form class=\"checkout paper\" method=\"post\" action=\"/store/checkout\">"
                 + "<div class=\"sec\">收货地址</div>"
                 + (addrs.isEmpty() ? "<div class=\"hint\">暂无收货地址，请在下方填写新地址。</div>"
-                : "<select name=\"address_id\">" + addrOpts + "</select>")
+                : field("已有地址", "<select name=\"address_id\">" + addrOpts + "</select>"))
                 + "<div class=\"sec\">或填写新地址</div>"
-                + "<div class=\"two\"><input name=\"recipient\" placeholder=\"收货人\"><input name=\"addr_phone\" placeholder=\"收货电话\"></div>"
-                + "<div class=\"three\"><input name=\"province\" placeholder=\"省\"><input name=\"city\" placeholder=\"市\">"
-                + "<input name=\"district\" placeholder=\"区/县\"></div>"
-                + "<input name=\"detail\" placeholder=\"详细地址\">"
-                + "<textarea name=\"remark\" placeholder=\"订单备注（可选）\"></textarea>"
-                + "<button class=\"wide\">提交订单</button></form>";
+                + "<div class=\"two\">" + field("收货人", "<input name=\"recipient\" placeholder=\"请输入姓名\">")
+                + field("收货电话", "<input name=\"addr_phone\" placeholder=\"请输入手机号\">") + "</div>"
+                + "<div class=\"three\">" + field("省", "<input name=\"province\" placeholder=\"省\">")
+                + field("市", "<input name=\"city\" placeholder=\"市\">")
+                + field("区/县", "<input name=\"district\" placeholder=\"区/县\">") + "</div>"
+                + field("详细地址", "<input name=\"detail\" placeholder=\"街道、门牌号\">")
+                + field("订单备注", "<textarea name=\"remark\" placeholder=\"可选\"></textarea>")
+                + "<button class=\"wide\">提交订单</button></form></section>";
     }
 
     private static void addCart(HttpExchange x) throws Exception {
@@ -428,8 +436,7 @@ public final class WebServer {
         Row cust = Db.one("SELECT balance, overdraft_limit FROM v_customer_account WHERE customer_id=?", s.customerId);
         String balanceNote = cust == null ? "" : "<p class=\"muted\">账户余额 ¥" + money(cust.money("balance"))
                 + " · 可透支 ¥" + money(cust.money("overdraft_limit")) + "</p>";
-        StringBuilder html = new StringBuilder("<div class=\"section-head\"><h2>我的订单</h2>"
-                + "<p>订单状态与支付记录一目了然</p></div>")
+        StringBuilder html = new StringBuilder(sectionHead("MY ORDERS / 03", "我的订单", "订单状态与支付记录一目了然"))
                 .append(balanceNote == null || balanceNote.isEmpty() ? "" : "<div class=\"paper\">" + balanceNote + "</div>");
         if (os.isEmpty()) {
             html.append("<div class=\"empty\">还没有订单，<a href=\"/store/\">去挑几本书</a>。</div>");
@@ -540,8 +547,36 @@ public final class WebServer {
                 + "　|　内部业务采用 C/S（员工客户端），顾客端采用 B/S（本网页）</footer>";
         return "<!doctype html><html lang=\"zh-CN\"><head><meta charset=\"utf-8\">"
                 + "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">"
-                + "<title>" + title + "</title><style>" + CSS + "</style></head><body>"
+                + "<title>" + title + "</title>"
+                + "<link rel=\"stylesheet\" href=\"/store/assets/store.css\"></head><body>"
                 + head + "<main>" + body + "</main>" + foot + "</body></html>";
+    }
+
+    /** 统一的分栏标题：小号英文标签 + 中文标题 + 可选的右侧说明。 */
+    private static String sectionHead(String kicker, String title, String aside) {
+        return "<div class=\"section-head\"><div><span class=\"kicker\">" + kicker + "</span>"
+                + "<h2>" + title + "</h2></div>"
+                + (blank(aside) ? "" : "<p>" + aside + "</p>") + "</div>";
+    }
+
+    /** 书架卡片：服务端只输出语义结构，表现完全交给 store.css。 */
+    private static String bookCard(Row b) {
+        return "<a class=\"card\" href=\"/store/detail?id=" + b.lng("book_id") + "\">"
+                + "<div class=\"cover\"><span class=\"ct\">"
+                + esc(shortTitle(b.str("title")))
+                + "</span><i class=\"cover-foot\">云上书阁 · BOOK</i></div>"
+                + "<div class=\"card-body\"><div class=\"cat\">" + esc(b.str("cats", "")) + "</div>"
+                + "<div class=\"title\">" + esc(b.str("title")) + "</div>"
+                + "<div class=\"sub\">" + esc(b.str("author", "")) + " · "
+                + esc(b.str("publisher_name", "")) + "</div>"
+                + "<div class=\"price-row\"><span class=\"price\">¥" + money(b.money("list_price"))
+                + "</span><span class=\"stock\">" + stockLabel(b.integer("stock")) + "</span></div>"
+                + "</div></a>";
+    }
+
+    /** 表单字段：标签与控件成对输出，避免各页面重复样板。 */
+    private static String field(String label, String input) {
+        return "<label class=\"field\"><span>" + label + "</span>" + input + "</label>";
     }
 
     private static String chip(String href, String label, boolean active) {
@@ -575,6 +610,16 @@ public final class WebServer {
         byte[] data = html.getBytes(StandardCharsets.UTF_8);
         x.getResponseHeaders().set("Content-Type", "text/html; charset=UTF-8");
         x.sendResponseHeaders(code, data.length);
+        try (OutputStream os = x.getResponseBody()) {
+            os.write(data);
+        }
+    }
+
+    private static void sendCss(HttpExchange x) throws IOException {
+        byte[] data = STORE_CSS.getBytes(StandardCharsets.UTF_8);
+        x.getResponseHeaders().set("Content-Type", "text/css; charset=UTF-8");
+        x.getResponseHeaders().set("Cache-Control", "no-cache");
+        x.sendResponseHeaders(200, data.length);
         try (OutputStream os = x.getResponseBody()) {
             os.write(data);
         }
@@ -706,113 +751,19 @@ public final class WebServer {
         final Map<Long, Integer> cart = new LinkedHashMap<>();
     }
 
-    private static final String CSS = String.join("",
-            ":root{--ink:#17241f;--green:#1d6b54;--green-d:#145442;--muted:#66736e;--line:#e3e8e5;--surface:#f7f9f8}",
-            "*{box-sizing:border-box}html{scroll-behavior:smooth}",
-            "body{margin:0;min-height:100vh;background:#fff;color:var(--ink);font:14px/1.7 -apple-system,BlinkMacSystemFont,'Segoe UI','PingFang SC','Microsoft YaHei',sans-serif}",
-            "a{color:inherit;text-decoration:none}a:hover{color:var(--green)}",
-            "header{position:sticky;top:0;z-index:20;display:flex;align-items:center;justify-content:space-between;gap:20px;min-height:62px;padding:0 clamp(18px,5vw,56px);background:#fff;border-bottom:1px solid var(--line)}",
-            ".brand{display:flex;align-items:center;gap:10px}",
-            ".logo{width:30px;height:30px;border:1px solid var(--green);color:var(--green);display:grid;place-items:center;font:17px 'Songti SC',Georgia,serif}",
-            ".brand b{display:block;font:500 16px/1.3 'Songti SC',Georgia,serif;letter-spacing:1px}",
-            ".brand small{display:block;font-size:8px;letter-spacing:2px;color:var(--muted)}",
-            "nav{display:flex;align-items:center;gap:2px;flex-wrap:wrap}",
-            "nav a{padding:8px 12px;font-size:13px;color:var(--ink)}",
-            "nav a:hover{color:var(--green)}",
-            ".hello{color:var(--muted);font-size:12px;padding-left:4px}",
-            ".count{display:inline-grid;place-items:center;min-width:17px;height:17px;padding:0 4px;margin-left:4px;border-radius:50%;background:var(--green);color:#fff;font-size:10px;vertical-align:1px}",
-            "main{max-width:1180px;margin:0 auto;padding:40px 24px 72px}",
-            ".hero{padding:56px 52px;border:1px solid var(--line);background:#fff}",
-            ".eyebrow{display:block;font-size:11px;letter-spacing:3px;color:var(--green);margin-bottom:18px}",
-            ".hero h1{margin:0 0 16px;font:500 clamp(30px,4vw,42px)/1.3 'Songti SC',Georgia,serif;letter-spacing:2px}",
-            ".hero p{margin:0 0 28px;color:var(--muted);font-size:14px;max-width:620px;line-height:1.9}",
-            ".search{display:flex;max-width:520px;border:1px solid var(--line)}",
-            ".search input{flex:1;min-width:0;border:0;background:#fff;padding:12px 14px;font-size:14px;color:var(--ink);outline:none}",
-            ".search input:focus{outline:1px solid var(--green);outline-offset:-1px}",
-            ".search button{border:0;padding:12px 28px;background:var(--green);color:#fff;font-size:14px;cursor:pointer}",
-            ".search button:hover{background:var(--green-d);color:#fff}",
-            ".stats{display:flex;gap:40px;margin-top:36px;padding-top:18px;border-top:1px solid var(--line);flex-wrap:wrap}",
-            ".stats span{font-size:11px;letter-spacing:1px;color:var(--muted)}",
-            ".stats b{display:block;margin-top:2px;font:500 17px Georgia,serif;color:var(--ink);letter-spacing:1px}",
-            ".section-head{display:flex;align-items:baseline;justify-content:space-between;gap:16px;margin:48px 0 18px}",
-            ".section-head h2{margin:0;font:500 22px 'Songti SC',Georgia,serif;letter-spacing:1px}",
-            ".section-head p{margin:0;color:var(--muted);font-size:12px}",
-            ".chips{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:24px}",
-            ".chip{padding:7px 16px;border:1px solid var(--line);background:#fff;color:var(--muted);font-size:12px}",
-            ".chip:hover{border-color:var(--green);color:var(--green)}",
-            ".chip.on{background:var(--green);color:#fff;border-color:var(--green)}",
-            ".grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:24px}",
-            ".card{display:block;background:#fff;border:1px solid var(--line);color:var(--ink);overflow:hidden}",
-            ".card:hover{border-color:var(--green);color:var(--ink)}",
-            ".cover{position:relative;height:208px;display:flex;align-items:center;justify-content:center;padding:22px;background:var(--surface);border-bottom:1px solid var(--line)}",
-            ".ct{font:500 18px/1.6 'Songti SC',Georgia,serif;letter-spacing:1px;text-align:center;color:var(--green)}",
-            ".cover-foot{position:absolute;bottom:14px;left:0;right:0;font:normal 9px Georgia,serif;letter-spacing:2px;text-align:center;color:var(--muted)}",
-            ".card-body{padding:16px}",
-            ".cat{display:inline-block;font-size:10px;letter-spacing:1px;color:var(--green);max-width:100%;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}",
-            ".title{font-size:14px;font-weight:600;margin:8px 0 4px;line-height:1.5;height:42px;overflow:hidden}",
-            ".sub{font-size:11px;color:var(--muted);height:18px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}",
-            ".price-row{display:flex;justify-content:space-between;align-items:center;margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}",
-            ".price{color:var(--green);font:600 17px Georgia,serif}.price.large{font-size:26px}",
-            ".stock{font-size:11px}.ok{color:var(--green)}.off{color:var(--muted)}",
-            ".crumb{font-size:12px;color:var(--muted);margin:0 0 20px}",
-            ".detail{display:grid;grid-template-columns:280px 1fr;gap:48px;background:#fff;border:1px solid var(--line);padding:40px}",
-            ".detail-cover{position:relative;height:360px;display:flex;align-items:center;justify-content:center;padding:24px;background:var(--surface);border:1px solid var(--line)}",
-            ".detail-cover .ct{font-size:24px}",
-            ".detail-info h1{margin:0 0 8px;font:500 30px/1.35 'Songti SC',Georgia,serif;letter-spacing:1px}",
-            ".detail-info .sub{color:var(--muted);font-size:13px;height:auto;margin:0 0 20px}",
-            ".meta{font-size:13px;margin:10px 0;color:var(--ink)}.meta span{display:inline-block;width:68px;color:var(--muted)}",
-            ".comp{margin:6px 0 0;padding-left:18px;font-size:13px;color:var(--ink)}",
-            ".tags{margin:18px 0;display:flex;flex-wrap:wrap;gap:8px}",
-            ".tag{border:1px solid var(--line);color:var(--green);font-size:11px;padding:2px 10px}",
-            ".buy{display:flex;align-items:center;gap:12px;margin:24px 0 18px}",
-            ".qty{width:76px;padding:10px;border:1px solid var(--line);background:#fff;text-align:center;font-size:14px;color:var(--ink);outline:none}",
-            ".qty:focus{border-color:var(--green)}",
-            ".btn{display:inline-block;padding:11px 24px;border:1px solid var(--green);background:#fff;color:var(--green);font-size:13px;cursor:pointer;text-align:center}",
-            ".btn:hover{background:var(--green);color:#fff}",
-            ".btn.primary{background:var(--green);color:#fff}",
-            ".btn.primary:hover{background:var(--green-d);color:#fff}",
-            ".btn.small{padding:7px 14px;font-size:12px}",
-            ".desc{font-size:13px;color:var(--muted);line-height:1.9;border-top:1px solid var(--line);padding-top:18px;white-space:pre-wrap}",
-            ".off-tip{color:var(--green);font-weight:600;margin:18px 0}",
-            ".paper{background:#fff;border:1px solid var(--line);padding:22px 26px}",
-            ".tbl{width:100%;border-collapse:collapse;background:#fff;border:1px solid var(--line);margin-bottom:22px}",
-            ".tbl th,.tbl td{padding:14px 16px;text-align:left;font-size:14px;border-bottom:1px solid var(--line)}",
-            ".tbl th{background:var(--surface);color:var(--muted);font-size:11px;letter-spacing:1px}",
-            ".tbl .op a{color:var(--green);font-size:12px}",
-            ".tbl .sum td{padding:16px;font-size:13px;color:var(--muted)}",
-            ".total{color:var(--green);font:600 19px Georgia,serif}",
-            ".checkout label{display:block;font-size:12px;color:var(--muted);margin:0 0 5px}",
-            ".checkout input,.checkout select,.checkout textarea{display:block;width:100%;padding:10px 12px;border:1px solid var(--line);background:#fff;font-size:14px;color:var(--ink);margin-bottom:12px;outline:none}",
-            ".checkout input:focus,.checkout select:focus,.checkout textarea:focus{border-color:var(--green)}",
-            ".checkout textarea{min-height:66px;resize:vertical}",
-            ".two{display:grid;grid-template-columns:1fr 1fr;gap:12px}.three{display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px}",
-            ".sec{font:500 13px 'Songti SC',Georgia,serif;color:var(--ink);margin:20px 0 10px;padding-left:10px;border-left:3px solid var(--green)}",
-            ".wide{display:block;width:100%;padding:13px;border:0;background:var(--green);color:#fff;font-size:15px;cursor:pointer}",
-            ".wide:hover{background:var(--green-d);color:#fff}",
-            ".hint{font-size:12px;color:var(--muted);margin:4px 0 12px}",
-            ".auth{max-width:780px;margin:40px auto}",
-            ".auth-card{background:#fff;border:1px solid var(--line);padding:40px 44px}",
-            ".auth-card h2{margin:0 0 6px;font:500 26px 'Songti SC',Georgia,serif;letter-spacing:1px}",
-            ".auth-sub{color:var(--muted);font-size:13px;margin:0 0 24px}",
-            ".auth-card label{display:block;font-size:12px;color:var(--muted);margin:10px 0 5px}",
-            ".auth-card input,.auth-card select{display:block;width:100%;padding:10px 12px;border:1px solid var(--line);background:#fff;font-size:14px;color:var(--ink);outline:none}",
-            ".auth-card input:focus{border-color:var(--green)}",
-            ".auth-card button{margin-top:18px}",
-            ".alt{margin-top:20px;font-size:13px;color:var(--muted);text-align:center}",
-            ".empty-box{max-width:520px;margin:60px auto;background:#fff;border:1px solid var(--line);padding:48px;text-align:center}",
-            ".empty-box h2{margin:0 0 10px;font:500 24px 'Songti SC',Georgia,serif}.empty-box p{color:var(--muted)}",
-            ".empty{background:#fff;border:1px dashed var(--line);padding:40px;text-align:center;color:var(--muted)}",
-            ".order{background:#fff;border:1px solid var(--line);padding:20px 24px;margin-bottom:16px}",
-            ".order-head{display:flex;gap:14px;align-items:center;font-size:14px;padding-bottom:12px;border-bottom:1px solid var(--line)}",
-            ".badge{padding:2px 10px;border:1px solid currentColor;font-size:11px;letter-spacing:1px}",
-            ".badge.ok{color:var(--green)}.badge.warn{color:#8a6d1f}",
-            ".badge.info{color:#2c5b92}.badge.off{color:var(--muted)}",
-            ".muted{color:var(--muted);font-size:12px}",
-            ".lines{margin:14px 0}.line{display:flex;align-items:center;font-size:13px;padding:5px 0;color:var(--ink)}",
-            ".lt{flex:1}.lq{width:80px;color:var(--muted)}.lp{width:110px;text-align:right;font-weight:600}",
-            ".order-foot{display:flex;align-items:center;gap:16px;justify-content:flex-end;padding-top:12px;border-top:1px solid var(--line);font-size:14px}",
-            ".order-foot form{display:flex;gap:8px;margin:0}",
-            ".order-foot select{padding:7px 10px;border:1px solid var(--line);background:#fff;font-size:13px;color:var(--ink)}",
-            "footer{text-align:center;color:var(--muted);font-size:11px;letter-spacing:1px;padding:24px 0 40px;border-top:1px solid var(--line)}",
-            "@media(max-width:840px){main{padding:24px 16px 60px}header{padding:0 16px}.hero{padding:32px 22px}.hero h1{font-size:30px}.stats{gap:20px}.detail{grid-template-columns:1fr;padding:24px;gap:28px}.detail-cover{height:280px}.two,.three{grid-template-columns:1fr}.auth-card{padding:28px 22px}nav a{padding:6px 8px;font-size:12px}.hello{display:none}}");
+
+    private static final String STORE_CSS = loadStoreCss();
+
+    private static String loadStoreCss() {
+        try (java.io.InputStream in = WebServer.class.getResourceAsStream("/web/store.css")) {
+            if (in == null) throw new IOException("store.css not found");
+            java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+            byte[] buf = new byte[8192];
+            int n;
+            while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+            return new String(out.toByteArray(), StandardCharsets.UTF_8);
+        } catch (Exception e) {
+            return "body{font-family:sans-serif}";
+        }
+    }
 }

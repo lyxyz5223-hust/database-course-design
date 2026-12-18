@@ -241,6 +241,20 @@ textarea { min-height: 70px; resize: vertical; }
 .order-foot { display: flex; align-items: center; gap: 16px; justify-content: flex-end; padding-top: 12px; border-top: 1px solid var(--line); font-size: 14px; }
 .order-foot form { display: flex; gap: 8px; margin: 0; }
 .order-foot select { width: auto; padding: 7px 10px; }
+.flash {
+  margin-bottom: 16px; padding: 12px 16px;
+  border: 1px solid var(--accent); background: var(--surface);
+  color: var(--accent-deep); font-size: 13px;
+}
+.flash a { color: var(--accent); border-bottom: 1px solid currentColor; }
+.qcell form { display: flex; align-items: center; gap: 6px; margin: 0; }
+.qty-s { width: 64px; padding: 6px 8px; text-align: center; font-size: 13px; }
+.qty-btn { padding: 6px 12px; border: 1px solid var(--line); background: #fff; color: var(--accent); font-size: 12px; cursor: pointer; }
+.qty-btn:hover { border-color: var(--accent); }
+.ships { margin: 8px 0 2px; padding: 8px 12px; border: 1px solid var(--line); background: var(--surface); }
+.ship { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding: 3px 0; color: var(--ink); font-size: 12px; }
+.ship-tag { padding: 1px 7px; border: 1px solid var(--accent); color: var(--accent); font-size: 11px; }
+.wide-card { max-width: 940px; }
 
 footer { margin-top: 64px; padding: 24px 0 40px; border-top: 1px solid var(--line); color: var(--muted); font-size: 11px; letter-spacing: .06em; text-align: center; }
 

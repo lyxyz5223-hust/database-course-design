@@ -76,7 +76,7 @@ public final class PurchasePanel extends ModulePanel {
         add(header("采购管理", "向供应商下单 · 分批收货入库 · 缺书单与到货分配", reload, create, receive, lines, shortages),
                 BorderLayout.NORTH);
         add(Ui.scroll(table), BorderLayout.CENTER);
-        widths(table, 130, 170, 70, 90, 90, 90, 60, 60, 80);
+        widths(table, 200, 130, 70, 145, 115, 85, 60, 60, 85);
         refresh();
     }
 

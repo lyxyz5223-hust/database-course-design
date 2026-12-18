@@ -1,40 +1,77 @@
-# 网上书店管理系统 —— 数据库实现与验收测试
+# 网上书店管理系统 —— 数据库系统原理课程设计（实验15 / 16 / 17）
 
-> 实验15《数据库设计》交付物：与 `docs/网上书店管理系统-数据库设计报告.md` 配套的**可运行数据库实现**。
-> 设计文档为“半成品”设计稿（30 表 / 14 视图 / 15 存储过程 / 触发器清单 / 测试清单），本目录把它落成
-> MySQL 8.0 上真实可建、可跑、可测的 SQL 工程。
+> 本目录是网上书店管理系统的完整交付：
+> - **实验15 数据库设计**：`docs/网上书店管理系统-数据库设计报告.md` + `sql/` 可运行数据库工程（30 表 / 14 视图 / 15 存储过程 / 2 函数 / 16 触发器）；
+> - **实验16 数据库应用开发**：`exp16/` 独立 JDBC 最小实验 + ODBC C 示例 + `docs/实验16-数据库应用开发实验.md`；
+> - **实验17 综合实验**：`app/` 应用层（Java Swing 内部业务 C/S + 内嵌 B/S 顾客商城）+ `docs/实验17-应用验收与演示指南.md`。
 
 ## 1. 目录结构
 
 ```
-online-book-store-management-system/
+database-course-design/
 ├─ app/                 # 实验17 应用层（Swing C/S 客户端 + 内嵌 Java Web 顾客商城）
-│  ├─ src/              # Java 源码
-│  ├─ lib/              # MySQL JDBC 驱动
+│  ├─ src/bookstore/    # Java 源码：common / service / ui / web / tools
+│  ├─ lib/              # MySQL Connector/J 8.4.0
 │  ├─ build.ps1         # 编译脚本
 │  └─ run-app.ps1       # 启动脚本（客户端 + Web 8080）
+├─ exp16/               # 实验16 独立最小实验
+│  ├─ src/exp16/JdbcDemo.java   # JDBC：建表、批量写入、查询、事务、调用存储过程
+│  ├─ run-jdbc-demo.ps1         # 编译并运行 JDBC 示例
+│  ├─ odbc_demo.c               # ODBC C 示例（需安装 64 位 MySQL ODBC 驱动）
+│  └─ README.md
 ├─ docs/
-│  └─ 网上书店管理系统-数据库设计报告.md   # 设计报告（设计基线）
+│  ├─ 网上书店管理系统-数据库设计报告.md   # 实验15 设计报告
+│  ├─ 实验16-数据库应用开发实验.md         # 实验16 报告
+│  ├─ 实验17-应用验收与演示指南.md         # 实验17 演示/验收/排错指南
+│  └─ screenshots/                        # C/S 与 B/S 界面截图（01~12）
 ├─ sql/
+│  ├─ setup.sql         # 首次初始化账号 experiment 与权限（需 root 执行）
 │  ├─ schema.sql        # 建库建表：30 张表、CHECK/UNIQUE/FK、生成列
 │  ├─ views.sql         # 14 个视图（12 业务 + 2 安全/公共）
 │  ├─ triggers.sql      # 16 个触发器（单表不变量 + 行状态重算）
 │  ├─ procedures.sql    # 15 个存储过程 + 2 个存储函数
 │  ├─ seed.sql          # 初始化数据（信用等级/图书/库存/客户/供应商…）
 │  ├─ tests.sql         # T01–T14 验收测试（T03 并发见 tests_t03.ps1）
-│  ├─ tests_t03.ps1     # 双会话并发抢购测试脚本（可选，需 PowerShell）
-│  └─ reset.ps1         # 一键重建数据库（schema→…→seed）
-└─ tmp/                 # 开发期临时文件（冒烟脚本、输出日志，可随时清空）
+│  ├─ tests_t03.ps1     # 双会话并发抢购测试脚本
+│  ├─ reset.ps1         # 一键重建数据库（schema→…→seed）
+│  └─ run-tests.ps1     # 运行验收测试（可 -Reset -T03）
+└─ tmp/                 # 运行日志/临时文件（可随时清空）
 ```
 
-## 2. 环境与初始化
+## 2. 环境、初始化与运行
 
-- MySQL **8.0.46**（本机实验账号 `experiment`，密码同用户名，库名 `bookstore`）
+- MySQL **8.0.44**（本机实例 `mysql8`，数据目录 `D:\app\mysql\data`；实验账号 `experiment / experiment`，库名 `bookstore`）
+- JDK 17+（本机实测 Temurin 25）
 - 字符集统一 `utf8mb4`，金额一律 `DECIMAL`，禁止浮点
-- 初始化顺序（**必须按序**）：
+- 所有 PowerShell 脚本会自动探测 `mysql.exe`（PATH → `D:\app\mysql` → `C:\Program Files\MySQL`）
+
+### 2.1 首次初始化（需 root）
+
+```powershell
+cd database-course-design
+cmd /c "D:\app\mysql\bin\mysql.exe -u root -p --default-character-set=utf8mb4 < sql\setup.sql"
+```
+
+### 2.2 一键重建数据库
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File sql\reset.ps1
+```
+
+等价于按序执行 `schema → views → triggers → procedures → seed`。
+
+### 2.3 运行验收测试
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File sql\run-tests.ps1 -Reset -T03
+```
+
+- `tests.sql` 故意触发错误用例，脚本内部已带 `--force`；
+- 会修改数据，重跑前先 `reset.ps1`；并发用例 T03 单独在 `tests_t03.ps1` 中执行。
+
+### 2.4 初始化顺序（手工执行等价命令）
 
 ```bat
-cd /d E:\hust\2026秋\数据库系统原理\实验\online-book-store-management-system
 mysql -u experiment -p --default-character-set=utf8mb4 < sql\schema.sql
 mysql -u experiment -p --default-character-set=utf8mb4 < sql\views.sql
 mysql -u experiment -p --default-character-set=utf8mb4 < sql\triggers.sql
@@ -43,8 +80,17 @@ mysql -u experiment -p --default-character-set=utf8mb4 < sql\seed.sql
 mysql -u experiment -p --force --default-character-set=utf8mb4 < sql\tests.sql
 ```
 
-> `tests.sql` 故意触发错误用例，**必须带 `--force`**；它会修改数据，重跑前先重新执行前 5 步。
-> 并发用例（T03）在测试脚本之后单独执行：`powershell -File sql\tests_t03.ps1`。
+### 2.5 实验16 / 17 运行
+
+```powershell
+# 实验16 JDBC 最小示例
+powershell -NoProfile -ExecutionPolicy Bypass -File exp16\run-jdbc-demo.ps1
+
+# 实验17 应用：Swing 登录窗 + 顾客商城 http://localhost:8080/store/
+powershell -NoProfile -ExecutionPolicy Bypass -File app\run-app.ps1
+```
+
+> 演示账号：员工 `admin / sales01 / buyer01 / wh01 / ship01`，顾客 `demo`，口令均为 `demo123`。
 
 ## 3. 实现要点
 
@@ -94,12 +140,11 @@ mysql -u experiment -p --force --default-character-set=utf8mb4 < sql\tests.sql
 
 函数：`fn_customer_effective_price`（客户实际价）、`fn_current_customer`（会话客户，供安全视图）。
 
-### 3.4 触发器（16 个）
+### 3.4 触发器（16 个对象，覆盖 13 类事件）
 
-与报告附录 C 的“13 个触发器事件”相比多出 3 个，原因是 **MySQL 每个表每个触发时机
-每个事件只能有一个触发器**：订单行、采购行、支付三个“插入 + 更新”场景拆成独立触发器
-（`trg_order_line_bi/bu`、`trg_purchase_order_line_bi/bu`、`trg_payment_bi/bu`）。
-语义与设计一致：
+**MySQL 每个表每个触发时机每个事件只能有一个触发器**：订单行、采购行、支付三个
+“插入 + 更新”场景拆成独立触发器（`trg_order_line_bi/bu`、`trg_purchase_order_line_bi/bu`、
+`trg_payment_bi/bu`），因此实际对象为 16 个；设计报告附录 C 已同步为“16 个触发器（覆盖 13 类事件）”。语义如下：
 
 1. 账户流水：信用校验、余额维护、禁止改删；
 2. 库存流水：禁止改删；
@@ -140,21 +185,29 @@ mysql -u experiment -p --force --default-character-set=utf8mb4 < sql\tests.sql
 - 库存预留量 = 未完结订单行预留量：全部一致；
 - 结构计数：表 30、视图 14、过程 15、函数 2、触发器 16。
 
-## 5. 与设计报告的口径差异（需在报告定稿时统一）
+## 5. 实现口径说明（已与设计报告统一）
 
-1. **触发器数量**：13 个触发器事件 → 实际 16 个触发器对象（原因见 §3.4），
-   建议报告附录 C 改为“16 个触发器（13 类事件）”。
-2. **视图清单**：报告正文按 14 个视图描述，实测 14 个（含 2 个安全视图），一致。
-3. **T05 复核金额**：报告写“再发 0.01 元被拒”，实现中“0.01 元订单”会先触碰
-   10 元运费规则、语义不纯；测试改为“再发 500 元订单被拒”，结论等价且更贴近
-   真实越界场景。
-4. **通知通道**：`sp_send_pending_notifications` 仅模拟发送（置 SENT/FAILED），
-   真实邮件/短信网关不在本实验范围。
+1. **触发器数量**：16 个触发器对象（覆盖 13 类事件，原因见 §3.4），报告 §10.3 / 附录 C 已同步；
+2. **视图清单**：14 个（12 业务 + 2 安全视图），与报告一致；
+3. **T05 复核金额**：测试用“再发 500 元订单被拒”，避免 0.01 元订单触碰 10 元运费规则，报告 §10.2 已同步；
+4. **通知通道**：`sp_send_pending_notifications` 仅模拟发送（置 `SENT`/`FAILED`），不接真实邮件/短信网关；
 5. **总价公式**：统一为 `总额 = 小计 − 折扣 + 运费`，折扣率取订单快照的信用折扣。
 
-## 6. 后续可扩展
+## 6. 展示与演示
+
+详细演示脚本、功能验收矩阵、截图清单与排错见 **`docs/实验17-应用验收与演示指南.md`**。快速方式：
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File sql\reset.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File app\run-app.ps1
+```
+
+- **C/S（内部业务）**：Swing 登录窗 → 左侧六大模块（供书目录 / 库存管理 / 采购管理 / 客户管理 / 订单发货 / 供应商管理）；
+- **B/S（顾客商城）**：浏览器打开 `http://localhost:8080/store/` → 注册/登录 → 搜索 → 详情 → 购物车 → 提交订单 → 在线支付 → 我的订单。
+
+## 7. 后续可扩展
 
 - 销售统计报表（按月/品类/出版社）、客户消费画像；
 - 套装书拆分扣减库存、退货/换货流程；
 - 订单超时自动取消、库存盘点任务；
-- 前端演示见 `app/` 与 `app/README.md`（实验17 应用层已实现，含 C/S 内部业务端与 B/S 顾客商城）。
+- 顾客端接入真实支付网关与邮件/短信通知。

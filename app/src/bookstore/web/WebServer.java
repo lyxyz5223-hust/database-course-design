@@ -101,6 +101,9 @@ public final class WebServer {
                 case "/store/cart/remove":
                     removeCart(x);
                     return;
+                case "/store/cart/update":
+                    updateCart(x);
+                    return;
                 case "/store/checkout":
                     checkout(x);
                     return;
@@ -197,7 +200,10 @@ public final class WebServer {
         for (Row p : parts) comp.append("<li>").append(esc(p.str("component_title"))).append("</li>");
 
         boolean onSale = "ON_SALE".equals(b.str("sale_status"));
-        String body = "<div class=\"crumb\"><a href=\"/store/\">首页</a> / " + esc(b.str("title")) + "</div>"
+        String addedFlash = "1".equals(param(x, "added"))
+                ? "<div class=\"flash\">已加入购物车。<a href=\"/store/cart\">去购物车结算 →</a></div>" : "";
+        String body = "<div class=\"crumb\"><a href=\"/store/\">首页</a> / <span>" + esc(b.str("title")) + "</span></div>"
+                + addedFlash
                 + "<div class=\"detail\"><div class=\"detail-cover\">"
                 + "<span class=\"ct\">" + esc(shortTitle(b.str("title"))) + "</span>"
                 + "<i class=\"cover-foot\">YUNSHANG · BOOKS</i></div>"
@@ -228,7 +234,7 @@ public final class WebServer {
                 + "<form method=\"post\" action=\"/store/login\">"
                 + field("登录账号", "<input name=\"login_id\" required placeholder=\"请输入账号\">")
                 + field("密码", "<input name=\"password\" type=\"password\" required placeholder=\"请输入密码\">")
-                + "<div class=\"hint\">演示账号：zhangsan / demo123（注册新用户后默认密码 demo123）</div>"
+                + "<div class=\"hint\">演示账号：demo / demo123（也可自行注册新用户，默认密码 demo123）</div>"
                 + "<button class=\"wide\">登 录</button></form>"
                 + "<div class=\"alt\">还没有账号？<a href=\"/store/register\">立即注册</a></div></div></div>";
         send(x, 200, page("顾客登录 · 云上书阁", session(x), body));
@@ -332,7 +338,10 @@ public final class WebServer {
             rows.append("<tr><td><a href=\"/store/detail?id=").append(b.lng("book_id")).append("\">")
                     .append(esc(b.str("title"))).append("</a></td>")
                     .append("<td>¥").append(money(b.money("price"))).append("</td>")
-                    .append("<td>").append(e.getValue()).append("</td>")
+                    .append("<td class=\"qcell\"><form method=\"post\" action=\"/store/cart/update\">"
+                            + "<input type=\"hidden\" name=\"book_id\" value=\"" + b.lng("book_id") + "\">"
+                            + "<input type=\"number\" name=\"qty\" value=\"" + e.getValue()
+                            + "\" min=\"1\" max=\"99\" class=\"qty-s\"><button class=\"qty-btn\">更新</button></form></td>")
                     .append("<td>¥").append(money(lineTotal)).append("</td>")
                     .append("<td class=\"op\"><a href=\"/store/cart/remove?book_id=").append(b.lng("book_id"))
                     .append("\">移除</a></td></tr>");
@@ -342,7 +351,7 @@ public final class WebServer {
         StringBuilder addrOpts = new StringBuilder();
         for (Row a : addrs) {
             addrOpts.append("<option value=\"").append(a.lng("address_id")).append("\">")
-                    .append(esc(a.str("province") + a.str("city") + a.str("district") + a.str("detail_address")))
+                    .append(esc(a.str("province") + a.str("city") + a.str("district") + " " + a.str("detail")))
                     .append(" — ").append(esc(a.str("recipient"))).append("</option>");
         }
         return "<section class=\"section\">" + sectionHead("CHECKOUT / 02", "我的购物车", "结账时将按客户等级自动计算折扣")
@@ -373,9 +382,27 @@ public final class WebServer {
         SESSIONS.put(s.id, s);
         String target = "/store/cart";
         if (x.getRequestHeaders().getFirst("Referer") != null && !blank(param(x, "book_id"))) {
-            target = "/store/detail?id=" + bookId;
+            target = "/store/detail?id=" + bookId + "&added=1";
         }
         redirectWithCookie(x, target, SESSION_COOKIE + "=" + s.id + "; Path=/store; HttpOnly");
+    }
+
+    /** 修改购物车中某本书的数量（数量≤0 视为移除，上限 99）。 */
+    private static void updateCart(HttpExchange x) throws Exception {
+        Session s = session(x);
+        if (s != null) {
+            long bookId = longParam(x, "book_id");
+            int qty = intParam(x, "qty", 0);
+            if (s.cart.containsKey(bookId)) {
+                if (qty <= 0) {
+                    s.cart.remove(bookId);
+                } else {
+                    s.cart.put(bookId, Math.min(qty, 99));
+                }
+            }
+            SESSIONS.put(s.id, s);
+        }
+        redirect(x, "/store/cart");
     }
 
     private static void removeCart(HttpExchange x) throws Exception {
@@ -436,34 +463,74 @@ public final class WebServer {
         Row cust = Db.one("SELECT balance, overdraft_limit FROM v_customer_account WHERE customer_id=?", s.customerId);
         String balanceNote = cust == null ? "" : "<p class=\"muted\">账户余额 ¥" + money(cust.money("balance"))
                 + " · 可透支 ¥" + money(cust.money("overdraft_limit")) + "</p>";
+        String flash = "";
+        if (!blank(param(x, "ok"))) {
+            Row created = Db.one("SELECT order_no FROM sales_order WHERE order_id=? AND customer_id=?",
+                    longParam(x, "ok"), s.customerId);
+            if (created != null) {
+                flash = "<div class=\"flash\">下单成功！订单号 <b>" + esc(created.str("order_no"))
+                        + "</b>，请在下方完成支付。</div>";
+            }
+        } else if ("1".equals(param(x, "paid"))) {
+            flash = "<div class=\"flash\">支付成功！款项已计入账户余额，书店发货时自动结算。</div>";
+        }
         StringBuilder html = new StringBuilder(sectionHead("MY ORDERS / 03", "我的订单", "订单状态与支付记录一目了然"))
+                .append(flash)
                 .append(balanceNote == null || balanceNote.isEmpty() ? "" : "<div class=\"paper\">" + balanceNote + "</div>");
         if (os.isEmpty()) {
             html.append("<div class=\"empty\">还没有订单，<a href=\"/store/\">去挑几本书</a>。</div>");
         }
         for (Row o : os) {
             long oid = o.lng("order_id");
+            String status = o.str("status");
+            boolean cancelled = "CANCELLED".equals(status);
+            boolean isSettled = "SETTLED".equals(o.str("payment_status"));
             BigDecimal paid = o.money("paid_amount");
-            boolean settled = paid.signum() > 0 && paid.compareTo(o.money("total_amount")) >= 0;
-            boolean payable = !settled && o.money("unsettled_amount").signum() > 0
-                    && !"CANCELLED".equals(o.str("status"));
-            html.append("<div class=\"order\"><div class=\"order-head\">")
-                    .append("<b>").append(esc(o.str("order_no"))).append("</b>")
-                    .append("<span class=\"badge ").append(badgeClass(o.str("status"))).append("\">")
-                    .append(esc(Fmt.label(o.str("status")))).append("</span>")
-                    .append("<span class=\"muted\">").append(esc(o.str("order_date").toString())).append("</span></div>")
-                    .append(orderLines(oid))
-                    .append("<div class=\"order-foot\"><span>应付：<b>¥").append(money(o.money("unsettled_amount")))
-                    .append("</b></span><span class=\"muted\">订单总额 ¥").append(money(o.money("total_amount")))
-                    .append(" · 已结算 ¥").append(money(o.money("settled_amount"))).append("</span>")
-                    .append(payable ? "<form method=\"post\" action=\"/store/pay\"><input type=\"hidden\" name=\"order_id\" value=\""
+            boolean paidEnough = paid.signum() > 0 && paid.compareTo(o.money("total_amount")) >= 0;
+            boolean payable = !cancelled && !isSettled && !paidEnough
+                    && o.money("unsettled_amount").signum() > 0;
+            String payBadge = payable
+                    ? "<form method=\"post\" action=\"/store/pay\"><input type=\"hidden\" name=\"order_id\" value=\""
                             + oid + "\"><select name=\"method\"><option value=\"ALIPAY\">支付宝</option>"
                             + "<option value=\"WECHAT\">微信支付</option><option value=\"BANK\">银行转账</option></select>"
                             + "<button class=\"btn small\">去支付</button></form>"
-                            : settled ? "<span class=\"badge info\">已支付 · 待发货</span>" : "")
+                            + "<button class=\"btn small\">去支付</button></form>"
+                    : (!cancelled && !isSettled && paidEnough
+                            ? "<span class=\"badge info\">已支付 · 待发货</span>"
+                            : (isSettled && !cancelled ? "<span class=\"badge ok\">已结清</span>" : ""));
+            html.append("<div class=\"order\"><div class=\"order-head\">")
+                    .append("<b>").append(esc(o.str("order_no"))).append("</b>")
+                    .append("<span class=\"badge ").append(badgeClass(status)).append("\">")
+                    .append(esc(Fmt.label(status))).append("</span>")
+                    .append("<span class=\"muted\">").append(esc(Fmt.date(o.get("order_date")))).append("</span></div>")
+                    .append(orderLines(oid))
+                    .append(shipmentLines(oid))
+                    .append("<div class=\"order-foot\"><span>应付：<b>¥").append(money(o.money("unsettled_amount")))
+                    .append("</b></span><span class=\"muted\">订单总额 ¥").append(money(o.money("total_amount")))
+                    .append(" · 已结算 ¥").append(money(o.money("settled_amount"))).append("</span>")
+                    .append(payBadge)
                     .append("</div></div>");
         }
         send(x, 200, page("我的订单 · 云上书阁", s, html.toString()));
+    }
+
+    /** 订单的发货单信息（承运商、运单号、金额）。 */
+    private static String shipmentLines(long orderId) throws SQLException {
+        List<Row> ships = Db.query("SELECT shipment_no, carrier, tracking_no, shipment_date, status, amount_charged"
+                + " FROM shipment WHERE order_id=? ORDER BY shipment_id", orderId);
+        if (ships.isEmpty()) return "";
+        StringBuilder sb = new StringBuilder("<div class=\"ships\">");
+        for (Row sh : ships) {
+            String tracking = blank(sh.str("tracking_no")) ? "" : " · 运单 " + esc(sh.str("tracking_no"));
+            sb.append("<div class=\"ship\"><span class=\"ship-tag\">发货</span>")
+                    .append("<span>发货单 <b>").append(esc(sh.str("shipment_no"))).append("</b></span>")
+                    .append("<span>").append(esc(sh.str("carrier"))).append(tracking).append("</span>")
+                    .append("<span class=\"badge info\">").append(esc(Fmt.label(sh.str("status")))).append("</span>")
+                    .append("<span class=\"muted\">").append(esc(Fmt.date(sh.get("shipment_date"))))
+                    .append(" · 本次结算 ¥").append(money(sh.money("amount_charged"))).append("</span></div>");
+        }
+        sb.append("</div>");
+        return sb.toString();
     }
 
     private static String orderLines(long orderId) throws SQLException {
@@ -498,7 +565,7 @@ public final class WebServer {
         }
         String method = blank(param(x, "method")) ? "ALIPAY" : param(x, "method");
         CustomerService.pay(s.customerId, orderId, amount, method, "WEB-" + System.currentTimeMillis(), 2L);
-        redirect(x, "/store/orders");
+        redirect(x, "/store/orders?paid=1");
     }
 
     // ------------------------------------------------------------------ 数据
@@ -595,9 +662,10 @@ public final class WebServer {
     }
 
     private static String badgeClass(String status) {
-        if ("PENDING_PAYMENT".equals(status) || "AWAITING_STOCK".equals(status) || "BACKORDER".equals(status)) return "warn";
+        if ("PENDING".equals(status) || "BACKORDER".equals(status)) return "warn";
         if ("CANCELLED".equals(status)) return "off";
-        if ("SHIPPED".equals(status)) return "info";
+        if ("SHIPPED".equals(status) || "PARTIALLY_SHIPPED".equals(status)
+                || "PROCESSING".equals(status)) return "info";
         return "ok";
     }
 
@@ -742,7 +810,7 @@ public final class WebServer {
         }
     }
 
-    /** 会话。 */ 
+    /** 会话。 */
     private static final class Session {
         String id;
         Long customerId;
